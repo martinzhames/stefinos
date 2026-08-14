@@ -1,0 +1,25 @@
+{
+  "name": "@sfo/protocol-adapters",
+  "private": true,
+  "version": "0.1.0",
+  "types": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/**/*.spec.ts"
+  },
+  "dependencies": {
+    "@blend-capital/blend-sdk": "3.3.0",
+    "@stellar/stellar-sdk": "16.0.0",
+    "@sfo/shared": "workspace:*",
+    "decimal.js": "10.6.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2"
+  }
+}
