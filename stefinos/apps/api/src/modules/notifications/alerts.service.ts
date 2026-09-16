@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { AlertRule, Notification } from '../../database/entities';
@@ -63,6 +63,28 @@ export class AlertsService {
     const conditions: AlertConditions = { assetId: canonical, threshold, armed: true };
     const row = await this.rules.save(this.rules.create({ userId, type, conditions, enabled: true }));
     return this.evaluateAndRespond(row);
+  }
+
+  async update(
+    userId: string,
+    id: string,
+    patch: { enabled?: boolean; threshold?: string },
+  ): Promise<AlertRuleResponse> {
+    const row = await this.rules.findOne({ where: { id, userId } });
+    if (!row) throw new NotFoundException('Alert rule not found');
+    const conditions = { ...(row.conditions as AlertConditions) };
+    if (patch.threshold !== undefined) {
+      if (!DECIMAL_PATTERN.test(patch.threshold)) throw new BadRequestException('Invalid threshold');
+      conditions.threshold = patch.threshold;
+      conditions.armed = true;
+    }
+    if (patch.enabled !== undefined) {
+      row.enabled = patch.enabled;
+      if (patch.enabled) conditions.armed = true;
+    }
+    row.conditions = conditions;
+    const saved = await this.rules.save(row);
+    return this.evaluateAndRespond(saved);
   }
 
   private async evaluateAndRespond(row: AlertRule): Promise<AlertRuleResponse> {
