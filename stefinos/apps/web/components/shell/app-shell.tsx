@@ -34,7 +34,7 @@ const sections = [
     label: 'Workspace',
     items: [
       ['Watchlist', '/watchlist', '☆'],
-      ['Alerts', '/dashboard/alerts', '◌'],
+      ['Alerts', '/alerts', '◌'],
     ],
   },
   { label: 'Institutional', items: [['Settings', '/dashboard/settings', '⚙']] },
