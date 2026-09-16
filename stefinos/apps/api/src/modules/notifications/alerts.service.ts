@@ -1,0 +1,76 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
+import { AlertRule, Notification } from '../../database/entities';
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- constructor-injected; a type-only import erases the decorator metadata Nest needs to resolve it.
+import { AssetsService } from '../assets/assets.service';
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see AssetsService note above.
+import { PricesService } from '../prices/prices.service';
+import { evaluateAlert, type AlertConditionType, type AlertConditions } from './alert-evaluation';
+
+export interface AlertRuleResponse {
+  id: string;
+  type: AlertConditionType;
+  assetId: string;
+  threshold: string;
+  enabled: boolean;
+  status: 'active' | 'triggered' | 'paused';
+  currentPrice: string | null;
+  lastPrice: string | null;
+  triggeredAt: string | null;
+  createdAt: Date;
+}
+
+@Injectable()
+export class AlertsService {
+  constructor(
+    @InjectRepository(AlertRule) private readonly rules: Repository<AlertRule>,
+    @InjectRepository(Notification) private readonly notifications: Repository<Notification>,
+    private readonly assets: AssetsService,
+    private readonly prices: PricesService,
+  ) {}
+
+  async list(userId: string): Promise<readonly AlertRuleResponse[]> {
+    const rows = await this.rules.find({ where: { userId }, order: { createdAt: 'DESC' } });
+    return Promise.all(rows.map((row) => this.evaluateAndRespond(row)));
+  }
+
+  private async evaluateAndRespond(row: AlertRule): Promise<AlertRuleResponse> {
+    let conditions = row.conditions as AlertConditions;
+    const quote = row.enabled ? await this.prices.get(conditions.assetId).catch(() => null) : null;
+    if (row.enabled && quote) {
+      const evaluation = evaluateAlert(row.type as AlertConditionType, conditions, quote.price);
+      if (evaluation.shouldNotify)
+        await this.notifications.save(
+          this.notifications.create({
+            userId: row.userId,
+            type: 'alert_triggered',
+            title:
+              row.type === 'price_above'
+                ? `Price above ${conditions.threshold}`
+                : `Price below ${conditions.threshold}`,
+            body: `${conditions.assetId} reached ${quote.price} (threshold ${conditions.threshold}).`,
+            readAt: null,
+            metadata: { ruleId: row.id, assetId: conditions.assetId, price: quote.price },
+          }),
+        );
+      if (evaluation.conditions !== conditions) {
+        conditions = evaluation.conditions;
+        row.conditions = conditions;
+        await this.rules.save(row);
+      }
+    }
+    return {
+      id: row.id,
+      type: row.type as AlertConditionType,
+      assetId: conditions.assetId,
+      threshold: conditions.threshold,
+      enabled: row.enabled,
+      status: !row.enabled ? 'paused' : conditions.armed === false ? 'triggered' : 'active',
+      currentPrice: quote?.price ?? null,
+      lastPrice: conditions.lastPrice ?? null,
+      triggeredAt: conditions.triggeredAt ?? null,
+      createdAt: row.createdAt,
+    };
+  }
+}
