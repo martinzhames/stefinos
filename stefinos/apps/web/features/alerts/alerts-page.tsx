@@ -6,10 +6,18 @@ import {
   AssetAvatar,
   Button,
   Card,
+  EmptyState,
+  ErrorState,
+  PageHeader,
   SearchInput,
   SectionHeader,
+  Skeleton,
   StatusBadge,
 } from '../../components/ui/design-system';
+import { ConnectWalletButton } from '../../components/wallet/connect-wallet-button';
+import { useSession } from '../../lib/session/context';
+import { useWallet } from '../../lib/wallet/context';
+import { clientEnv } from '../../lib/config/env';
 import { assetsApi, type AssetRecord } from '../assets/assets-api';
 import { useAlerts } from './use-alerts';
 import type { AlertRule, AlertRuleType, NotificationRecord } from './alerts-api';
@@ -174,5 +182,87 @@ function NotificationRow({ item }: { item: NotificationRecord }) {
         </p>
       </div>
     </button>
+  );
+}
+
+export function AlertsPage() {
+  const { session, loading } = useSession();
+  const { network: walletNetwork } = useWallet();
+  const network =
+    walletNetwork ??
+    (session?.network as 'testnet' | 'mainnet' | undefined) ??
+    clientEnv.NEXT_PUBLIC_STELLAR_NETWORK;
+  const { rules, notifications, markAllRead } = useAlerts();
+  if (loading)
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <Skeleton className="h-24" />
+        <Skeleton className="h-48" />
+      </div>
+    );
+  if (!session)
+    return (
+      <EmptyState
+        title="Connect your wallet to continue"
+        description="Financial OS uses your wallet for identity and signing. It never asks for a secret key or seed phrase."
+        action={<ConnectWalletButton />}
+      />
+    );
+  const unread = notifications.data?.filter((item) => !item.read).length ?? 0;
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Workspace"
+        title="Alerts"
+        description="Configure signals for price events and review what has fired."
+        actions={<StatusBadge tone="info">{network}</StatusBadge>}
+      />
+      <CreateAlertRule network={network} />
+      <section>
+        <h2 className="mb-3 text-sm font-medium text-[hsl(var(--muted))]">Alert rules</h2>
+        {rules.isLoading ? (
+          <Skeleton className="h-32" />
+        ) : rules.isError ? (
+          <ErrorState
+            title="Alert rules unavailable"
+            action={<Button onClick={() => void rules.refetch()}>Retry</Button>}
+          />
+        ) : !rules.data?.length ? (
+          <EmptyState
+            title="No alert rules have been configured"
+            description="Create one above to get notified on a price move."
+          />
+        ) : (
+          <Card className="overflow-hidden">
+            {rules.data.map((rule) => (
+              <AlertRuleRow key={rule.id} rule={rule} />
+            ))}
+          </Card>
+        )}
+      </section>
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-medium text-[hsl(var(--muted))]">
+            Notifications {unread ? `(${unread} unread)` : ''}
+          </h2>
+          {unread ? (
+            <Button size="sm" variant="ghost" onClick={() => markAllRead.mutate()}>
+              Mark all read
+            </Button>
+          ) : null}
+        </div>
+        {notifications.isLoading ? (
+          <Skeleton className="h-32" />
+        ) : !notifications.data?.length ? (
+          <EmptyState title="No notifications yet" description="Triggered alerts will appear here." />
+        ) : (
+          <Card className="overflow-hidden">
+            {notifications.data.map((item) => (
+              <NotificationRow key={item.id} item={item} />
+            ))}
+          </Card>
+        )}
+      </section>
+    </div>
   );
 }
