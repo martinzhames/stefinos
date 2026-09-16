@@ -6,11 +6,18 @@ import {
   AssetAvatar,
   Button,
   Card,
+  EmptyState,
+  ErrorState,
+  PageHeader,
   SearchInput,
   SectionHeader,
   Skeleton,
   StatusBadge,
 } from '../../components/ui/design-system';
+import { ConnectWalletButton } from '../../components/wallet/connect-wallet-button';
+import { useSession } from '../../lib/session/context';
+import { useWallet } from '../../lib/wallet/context';
+import { clientEnv } from '../../lib/config/env';
 import { assetsApi, type AssetRecord } from '../assets/assets-api';
 import { useWatchlist } from './use-watchlist';
 import type { WatchlistEntry } from './watchlist-api';
@@ -108,6 +115,72 @@ function WatchlistRow({ entry }: { entry: WatchlistEntry }) {
       >
         Remove
       </Button>
+    </div>
+  );
+}
+
+export function WatchlistPage() {
+  const { session, loading } = useSession();
+  const { network: walletNetwork } = useWallet();
+  const network =
+    walletNetwork ??
+    (session?.network as 'testnet' | 'mainnet' | undefined) ??
+    clientEnv.NEXT_PUBLIC_STELLAR_NETWORK;
+  const { query } = useWatchlist();
+  if (loading)
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <Skeleton className="h-24" />
+        <Skeleton className="h-48" />
+      </div>
+    );
+  if (!session)
+    return (
+      <EmptyState
+        title="Connect your wallet to continue"
+        description="Financial OS uses your wallet for identity and signing. It never asks for a secret key or seed phrase."
+        action={<ConnectWalletButton />}
+      />
+    );
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Workspace"
+        title="Watchlist"
+        description="Keep important assets and products close to your operating view."
+        actions={<StatusBadge tone="info">{network}</StatusBadge>}
+      />
+      <AddToWatchlist network={network} />
+      {query.isLoading ? (
+        <div className="space-y-2">
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
+        </div>
+      ) : query.isError ? (
+        <ErrorState
+          title="Watchlist unavailable"
+          action={<Button onClick={() => void query.refetch()}>Retry</Button>}
+        />
+      ) : !query.data?.length ? (
+        <EmptyState
+          title="Your watchlist is empty"
+          description="Search for an asset above to start tracking it."
+        />
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="hidden grid-cols-[minmax(170px,1.3fr)_minmax(100px,1fr)_minmax(100px,1fr)_auto] gap-4 border-b border-white/[0.08] px-5 py-3 text-[10px] uppercase tracking-[0.12em] text-[hsl(var(--muted))] md:grid">
+            <span>Asset identity</span>
+            <span>Price</span>
+            <span>Verification</span>
+            <span />
+          </div>
+          <div>
+            {query.data.map((entry) => (
+              <WatchlistRow entry={entry} key={entry.id} />
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
