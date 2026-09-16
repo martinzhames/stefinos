@@ -44,4 +44,13 @@ export class NotificationsService {
       await this.notifications.save(row);
     }
   }
+
+  async markAllRead(userId: string): Promise<void> {
+    await this.notifications
+      .createQueryBuilder()
+      .update(Notification)
+      .set({ readAt: new Date() })
+      .where('userId = :userId AND readAt IS NULL', { userId })
+      .execute();
+  }
 }
