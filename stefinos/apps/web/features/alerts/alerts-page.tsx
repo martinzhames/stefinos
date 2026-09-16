@@ -12,7 +12,7 @@ import {
 } from '../../components/ui/design-system';
 import { assetsApi, type AssetRecord } from '../assets/assets-api';
 import { useAlerts } from './use-alerts';
-import type { AlertRule, AlertRuleType } from './alerts-api';
+import type { AlertRule, AlertRuleType, NotificationRecord } from './alerts-api';
 
 const DECIMAL_PATTERN = /^(?:0|[1-9]\d*)(?:\.\d+)?$/;
 
@@ -153,5 +153,26 @@ function AlertRuleRow({ rule }: { rule: AlertRule }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+function NotificationRow({ item }: { item: NotificationRecord }) {
+  const { markRead } = useAlerts();
+  return (
+    <button
+      onClick={() => !item.read && markRead.mutate(item.id)}
+      className="flex w-full items-start gap-3 border-b border-white/[0.06] px-5 py-4 text-left text-sm last:border-0 hover:bg-white/[0.03]"
+    >
+      <span
+        className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${item.read ? 'bg-white/15' : 'bg-[hsl(var(--accent))]'}`}
+      />
+      <div className="min-w-0">
+        <p className="font-medium">{item.title}</p>
+        <p className="mt-0.5 truncate text-xs text-[hsl(var(--muted))]">{item.body}</p>
+        <p className="mt-1 text-[10px] uppercase tracking-[0.1em] text-[hsl(var(--muted))]">
+          {new Date(item.createdAt).toLocaleString()}
+        </p>
+      </div>
+    </button>
   );
 }
