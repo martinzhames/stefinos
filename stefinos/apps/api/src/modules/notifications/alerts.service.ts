@@ -1,12 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { AlertRule, Notification } from '../../database/entities';
+import { canonicalAssetId } from '../assets/asset-identity';
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- constructor-injected; a type-only import erases the decorator metadata Nest needs to resolve it.
 import { AssetsService } from '../assets/assets.service';
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see AssetsService note above.
 import { PricesService } from '../prices/prices.service';
-import { evaluateAlert, type AlertConditionType, type AlertConditions } from './alert-evaluation';
+import {
+  ALERT_CONDITION_TYPES,
+  evaluateAlert,
+  type AlertConditionType,
+  type AlertConditions,
+} from './alert-evaluation';
+
+const DECIMAL_PATTERN = /^(?:0|[1-9]\d*)(?:\.\d+)?$/;
 
 export interface AlertRuleResponse {
   id: string;
@@ -33,6 +41,28 @@ export class AlertsService {
   async list(userId: string): Promise<readonly AlertRuleResponse[]> {
     const rows = await this.rules.find({ where: { userId }, order: { createdAt: 'DESC' } });
     return Promise.all(rows.map((row) => this.evaluateAndRespond(row)));
+  }
+
+  async create(
+    userId: string,
+    type: string,
+    assetId: string,
+    threshold: string,
+  ): Promise<AlertRuleResponse> {
+    if (!ALERT_CONDITION_TYPES.includes(type as AlertConditionType))
+      throw new BadRequestException('Unsupported alert type');
+    if (!DECIMAL_PATTERN.test(threshold)) throw new BadRequestException('Invalid threshold');
+    const asset = await this.assets.resolveAsset(assetId);
+    const canonical = canonicalAssetId({
+      network: asset.network as 'testnet' | 'mainnet',
+      type: asset.assetType,
+      assetCode: asset.assetCode ?? undefined,
+      issuerAddress: asset.issuerAddress ?? undefined,
+      contractAddress: asset.contractAddress ?? undefined,
+    });
+    const conditions: AlertConditions = { assetId: canonical, threshold, armed: true };
+    const row = await this.rules.save(this.rules.create({ userId, type, conditions, enabled: true }));
+    return this.evaluateAndRespond(row);
   }
 
   private async evaluateAndRespond(row: AlertRule): Promise<AlertRuleResponse> {
