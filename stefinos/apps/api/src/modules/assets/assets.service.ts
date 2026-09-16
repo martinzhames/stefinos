@@ -88,9 +88,7 @@ export class AssetsService {
     const cacheKey = `${CACHE_PREFIX}${canonicalAssetId(input)}`;
     const cached = await this.redis.get(cacheKey);
     if (cached) return JSON.parse(cached) as AssetResponse;
-    let asset = await this.assets.findOne({ where: assetLookupKey(input) as never });
-    if (!asset) asset = await this.discover(input);
-    if (!asset) throw new NotFoundException('Asset not found');
+    const asset = await this.resolveAsset(assetId);
     const response = await this.toResponse(asset);
     await this.redis.set(cacheKey, JSON.stringify(response), 'EX', CACHE_TTL_SECONDS);
     return response;
