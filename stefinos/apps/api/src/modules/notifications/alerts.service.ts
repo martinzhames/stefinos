@@ -87,6 +87,10 @@ export class AlertsService {
     return this.evaluateAndRespond(saved);
   }
 
+  async remove(userId: string, id: string): Promise<void> {
+    await this.rules.delete({ id, userId });
+  }
+
   private async evaluateAndRespond(row: AlertRule): Promise<AlertRuleResponse> {
     let conditions = row.conditions as AlertConditions;
     const quote = row.enabled ? await this.prices.get(conditions.assetId).catch(() => null) : null;
