@@ -1,8 +1,8 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../../lib/session/context';
-import { alertsApi, notificationsApi } from './alerts-api';
+import { alertsApi, notificationsApi, type AlertRuleType } from './alerts-api';
 
 const RULES_KEY = ['alert-rules'];
 const NOTIFICATIONS_KEY = ['notifications'];
@@ -24,5 +24,31 @@ export function useAlerts() {
     staleTime: 15_000,
     refetchInterval: enabled ? 30_000 : false,
   });
-  return { enabled, rules, notifications };
+  const queryClient = useQueryClient();
+  const invalidateRules = () => queryClient.invalidateQueries({ queryKey: RULES_KEY });
+  const invalidateNotifications = () =>
+    queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
+  const create = useMutation({
+    mutationFn: (input: { type: AlertRuleType; assetId: string; threshold: string }) =>
+      alertsApi.create(input),
+    onSuccess: invalidateRules,
+  });
+  const toggle = useMutation({
+    mutationFn: (input: { id: string; enabled: boolean }) =>
+      alertsApi.update(input.id, { enabled: input.enabled }),
+    onSuccess: invalidateRules,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => alertsApi.remove(id),
+    onSuccess: invalidateRules,
+  });
+  const markRead = useMutation({
+    mutationFn: (id: string) => notificationsApi.markRead(id),
+    onSuccess: invalidateNotifications,
+  });
+  const markAllRead = useMutation({
+    mutationFn: () => notificationsApi.markAllRead(),
+    onSuccess: invalidateNotifications,
+  });
+  return { enabled, rules, notifications, create, toggle, remove, markRead, markAllRead };
 }
