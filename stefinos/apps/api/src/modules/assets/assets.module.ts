@@ -8,5 +8,6 @@ import { AssetsService } from './assets.service';
   imports: [TypeOrmModule.forFeature([Asset, AssetIssuer, AssetMetadata])],
   controllers: [AssetsController],
   providers: [AssetsService],
+  exports: [AssetsService],
 })
 export class AssetsModule {}
