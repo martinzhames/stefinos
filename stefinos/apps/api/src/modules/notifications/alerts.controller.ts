@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- constructor-injected; a type-only import erases the decorator metadata Nest needs to resolve it.
@@ -51,5 +51,16 @@ export class AlertsController {
     requireCsrf(request, csrfToken);
     const session = await requireSession(this.auth, request);
     return this.alerts.update(session.userId, id, body);
+  }
+
+  @Delete(':id') async remove(
+    @Req() request: Request,
+    @Headers('x-csrf-token') csrfToken: string | undefined,
+    @Param('id') id: string,
+  ) {
+    requireCsrf(request, csrfToken);
+    const session = await requireSession(this.auth, request);
+    await this.alerts.remove(session.userId, id);
+    return { ok: true };
   }
 }
