@@ -21,6 +21,7 @@ import {
   StatusBadge,
 } from '../../components/ui/design-system';
 import { ConnectWalletButton } from '../../components/wallet/connect-wallet-button';
+import { WatchlistToggleButton } from '../watchlist/watchlist-toggle-button';
 
 const categories = ['All', 'Stablecoins', 'RWA', 'DeFi', 'Other'] as const;
 type AssetFilter = (typeof categories)[number];
@@ -248,9 +249,12 @@ export function AssetDetailPage({ assetId }: { assetId: string }) {
         title={label(asset)}
         description={asset.name ?? 'Identity-first asset detail'}
         actions={
-          <StatusBadge tone={asset.verification === 'verified' ? 'positive' : 'warning'}>
-            {asset.verification}
-          </StatusBadge>
+          <>
+            <StatusBadge tone={asset.verification === 'verified' ? 'positive' : 'warning'}>
+              {asset.verification}
+            </StatusBadge>
+            <WatchlistToggleButton assetId={asset.assetId} />
+          </>
         }
       />
       <Card className="p-5 sm:p-7">
