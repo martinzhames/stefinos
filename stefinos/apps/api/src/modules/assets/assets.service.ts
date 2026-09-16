@@ -100,6 +100,19 @@ export class AssetsService {
     return this.get(assetId);
   }
 
+  /** Finds or discovers the persisted Asset row behind a canonical asset identity. */
+  async resolveAsset(assetId: string): Promise<Asset> {
+    const input = this.parse(assetId);
+    let asset = await this.assets.findOne({ where: assetLookupKey(input) as never });
+    if (!asset) asset = await this.discover(input);
+    if (!asset) throw new NotFoundException('Asset not found');
+    return asset;
+  }
+
+  async describe(asset: Asset): Promise<AssetResponse> {
+    return this.toResponse(asset);
+  }
+
   private parse(assetId: string): CanonicalAssetInput {
     try {
       return parseCanonicalAssetId(assetId);
