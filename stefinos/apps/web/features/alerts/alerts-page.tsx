@@ -2,15 +2,33 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AssetAvatar, Button, Card, SearchInput, SectionHeader } from '../../components/ui/design-system';
+import {
+  AssetAvatar,
+  Button,
+  Card,
+  SearchInput,
+  SectionHeader,
+  StatusBadge,
+} from '../../components/ui/design-system';
 import { assetsApi, type AssetRecord } from '../assets/assets-api';
 import { useAlerts } from './use-alerts';
-import type { AlertRuleType } from './alerts-api';
+import type { AlertRule, AlertRuleType } from './alerts-api';
 
 const DECIMAL_PATTERN = /^(?:0|[1-9]\d*)(?:\.\d+)?$/;
 
 function label(asset: AssetRecord) {
   return asset.symbol ?? asset.name ?? asset.assetId;
+}
+function money(value: string | null): string {
+  if (value == null) return '—';
+  const [whole = '0', fraction = ''] = value.split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `$${grouped}${fraction ? `.${fraction.slice(0, 2).padEnd(2, '0')}` : '.00'}`;
+}
+function statusTone(status: AlertRule['status']) {
+  if (status === 'triggered') return 'warning' as const;
+  if (status === 'paused') return 'neutral' as const;
+  return 'positive' as const;
 }
 
 function CreateAlertRule({ network }: { network: string }) {
@@ -108,5 +126,32 @@ function CreateAlertRule({ network }: { network: string }) {
         </div>
       ) : null}
     </Card>
+  );
+}
+
+function AlertRuleRow({ rule }: { rule: AlertRule }) {
+  const { toggle, remove } = useAlerts();
+  return (
+    <div className="grid grid-cols-[minmax(170px,1.3fr)_minmax(120px,1fr)_minmax(100px,1fr)_minmax(100px,1fr)_auto] items-center gap-4 border-b border-white/[0.06] px-5 py-4 text-sm last:border-0">
+      <span className="truncate font-medium">{rule.assetId}</span>
+      <span className="text-[hsl(var(--muted))]">
+        {rule.type === 'price_above' ? 'Above' : 'Below'} {money(rule.threshold)}
+      </span>
+      <span className="tabular-nums">{money(rule.currentPrice)}</span>
+      <StatusBadge tone={statusTone(rule.status)}>{rule.status}</StatusBadge>
+      <div className="flex justify-end gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={toggle.isPending}
+          onClick={() => toggle.mutate({ id: rule.id, enabled: !rule.enabled })}
+        >
+          {rule.enabled ? 'Pause' : 'Resume'}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate(rule.id)}>
+          Delete
+        </Button>
+      </div>
+    </div>
   );
 }
