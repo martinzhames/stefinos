@@ -23,6 +23,7 @@ import { CrossChainModule } from './modules/cross-chain/cross-chain.module';
 import { RiskModule } from './modules/risk/risk.module';
 import { YieldModule } from './modules/yield/yield.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { WatchlistModule } from './modules/watchlist/watchlist.module';
 
 @Module({
   imports: [
