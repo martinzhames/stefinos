@@ -6,10 +6,12 @@ import { AuthModule } from '../auth/auth.module';
 import { PricesModule } from '../prices/prices.module';
 import { AlertsController } from './alerts.controller';
 import { AlertsService } from './alerts.service';
+import { NotificationsController } from './notifications.controller';
+import { NotificationsService } from './notifications.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([AlertRule, Notification]), AssetsModule, AuthModule, PricesModule],
-  controllers: [AlertsController],
-  providers: [AlertsService],
+  controllers: [AlertsController, NotificationsController],
+  providers: [AlertsService, NotificationsService],
 })
 export class NotificationsModule {}
