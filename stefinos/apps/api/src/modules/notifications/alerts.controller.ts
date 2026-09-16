@@ -1,9 +1,9 @@
-import { Controller, Get, Req } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- constructor-injected; a type-only import erases the decorator metadata Nest needs to resolve it.
 import { AuthService } from '../auth/auth.service';
-import { requireSession } from '../auth/session.util';
+import { requireCsrf, requireSession } from '../auth/session.util';
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see AuthService note above.
 import { AlertsService } from './alerts.service';
 
@@ -30,5 +30,15 @@ export class AlertsController {
   @Get() async list(@Req() request: Request) {
     const session = await requireSession(this.auth, request);
     return this.alerts.list(session.userId);
+  }
+
+  @Post() async create(
+    @Req() request: Request,
+    @Headers('x-csrf-token') csrfToken: string | undefined,
+    @Body() body: CreateAlertRuleDto,
+  ) {
+    requireCsrf(request, csrfToken);
+    const session = await requireSession(this.auth, request);
+    return this.alerts.create(session.userId, body.type, body.assetId, body.threshold);
   }
 }
