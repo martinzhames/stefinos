@@ -9,12 +9,21 @@ import {
   SearchInput,
   SectionHeader,
   Skeleton,
+  StatusBadge,
 } from '../../components/ui/design-system';
 import { assetsApi, type AssetRecord } from '../assets/assets-api';
 import { useWatchlist } from './use-watchlist';
+import type { WatchlistEntry } from './watchlist-api';
 
 function label(asset: AssetRecord) {
   return asset.symbol ?? asset.name ?? asset.assetId;
+}
+
+function money(value: string | null | undefined): string {
+  if (value == null) return '—';
+  const [whole = '0', fraction = ''] = value.split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `$${grouped}${fraction ? `.${fraction.slice(0, 2).padEnd(2, '0')}` : '.00'}`;
 }
 
 function AddToWatchlist({ network }: { network: string }) {
@@ -73,5 +82,32 @@ function AddToWatchlist({ network }: { network: string }) {
         <p className="mt-3 text-sm text-[hsl(var(--muted))]">No matching assets.</p>
       ) : null}
     </Card>
+  );
+}
+
+function WatchlistRow({ entry }: { entry: WatchlistEntry }) {
+  const { remove } = useWatchlist();
+  return (
+    <div className="grid grid-cols-[minmax(170px,1.3fr)_minmax(100px,1fr)_minmax(100px,1fr)_auto] items-center gap-4 border-b border-white/[0.06] px-5 py-4 text-sm last:border-0">
+      <div className="flex min-w-0 items-center gap-3">
+        <AssetAvatar symbol={label(entry.asset)} size="md" />
+        <div className="min-w-0">
+          <p className="truncate font-medium">{label(entry.asset)}</p>
+          <p className="truncate text-xs text-[hsl(var(--muted))]">{entry.asset.network}</p>
+        </div>
+      </div>
+      <span className="tabular-nums">{money(entry.price?.price)}</span>
+      <StatusBadge tone={entry.asset.verification === 'verified' ? 'positive' : 'warning'}>
+        {entry.asset.verification}
+      </StatusBadge>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={remove.isPending}
+        onClick={() => remove.mutate(entry.asset.assetId)}
+      >
+        Remove
+      </Button>
+    </div>
   );
 }
