@@ -49,6 +49,7 @@ import { WatchlistModule } from './modules/watchlist/watchlist.module';
     RiskModule,
     YieldModule,
     NotificationsModule,
+    WatchlistModule,
   ],
 })
 export class AppModule implements NestModule {
